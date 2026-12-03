@@ -220,6 +220,8 @@ echo "sw_version=$(grep -m1 "SOFTWARE_VERSION=" utilities.sh 2>/dev/null | cut -
 [ -f /var/lib/iovision/sw_reboot_last ] && echo "sw_reboot_last=$(cat /var/lib/iovision/sw_reboot_last)"
 # Identify the active schedule by content hash — the server maps hash -> catalogue name.
 [ -f schedule.wpi ] && echo "schedule_md5=$(md5sum schedule.wpi | cut -d' ' -f1)"
+# v4.65: the schedule a remote change replaced, kept for restore_schedule
+[ -f schedule.wpi.prev ] && echo "schedule_prev_md5=$(md5sum schedule.wpi.prev | cut -d' ' -f1)"
 
 # Wake-path health markers (v5.64/v4.60): last occurrence of the bounce /
 # fallback / guaranteed-wake signatures in wittyPi.log, as epochs - the

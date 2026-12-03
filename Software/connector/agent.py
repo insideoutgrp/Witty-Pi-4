@@ -24,7 +24,7 @@ import yaml
 
 log = logging.getLogger("connector")
 
-AGENT_VERSION = "2.7"  # connector era: updates ride vision-service autoUpdate
+AGENT_VERSION = "2.8"  # connector era: updates ride vision-service autoUpdate
 # Fallback ingress: the dashboard host relays /v1/* to the API over a
 # different network path. Used only when the primary API is unreachable
 # at the connection level — survives a broken carrier<->DO route (the
@@ -336,12 +336,37 @@ class Agent:
             name = Path(p["name"]).name  # no traversal
             r = self.request("GET", f"/v1/schedules/{name}", timeout=30)
             r.raise_for_status()
+            cur = home / "schedule.wpi"
+            # v4.65: keep the schedule being replaced (often a site-specific
+            # file the server has no copy of) so restore_schedule can put it
+            # back. Atomic writes throughout - power can be cut at any time.
+            if cur.exists() and cur.read_text(errors="replace") != r.text:
+                bak = home / "schedule.wpi.prev.new"
+                bak.write_text(cur.read_text(errors="replace"))
+                bak.rename(home / "schedule.wpi.prev")
             tmp = home / "schedule.wpi.new"
             tmp.write_text(r.text)
-            tmp.rename(home / "schedule.wpi")
+            tmp.rename(cur)
             out = self._vs("bash", str(home / "runScript.sh"), "0", "revise")
             tail = self._vs("tail", "-5", str(home / "schedule.log"))
             return {"applied": name, "runScript": out[-1000:], "schedule_log": tail}
+        if ctype == "restore_schedule":
+            # Swap schedule.wpi and schedule.wpi.prev, so a restore can itself
+            # be undone, then rewrite the Witty Pi alarms from the result.
+            cur, prev = home / "schedule.wpi", home / "schedule.wpi.prev"
+            if not prev.exists():
+                raise ValueError("no previous schedule saved on this device")
+            old_cur = cur.read_text(errors="replace") if cur.exists() else None
+            tmp = home / "schedule.wpi.new"
+            tmp.write_text(prev.read_text(errors="replace"))
+            tmp.rename(cur)
+            if old_cur is not None:
+                bak = home / "schedule.wpi.prev.new"
+                bak.write_text(old_cur)
+                bak.rename(prev)
+            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise")
+            tail = self._vs("tail", "-5", str(home / "schedule.log"))
+            return {"restored": True, "runScript": out[-1000:], "schedule_log": tail}
         if ctype == "camera_get":
             arg = ["get", p["param"]] if p.get("param") else ["status"]
             return {"output": self._vs("bash", str(home / "camera.sh"), *arg)}
