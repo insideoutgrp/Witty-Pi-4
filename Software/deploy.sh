@@ -268,7 +268,7 @@ if [ ! -z "$WITTYPI_DIR" ] && [ -f "$WITTYPI_DIR/utilities.sh" ]; then
     echo ''
     echo '>>> Updating connector (iovision fleet module)'
     mkdir -p "$WITTYPI_DIR/connector"
-    for f in agent.py collect.sh vision-connector.service README.md; do
+    for f in agent.py collect.sh victron.py vision-connector.service README.md; do
       if [ -f "$SRC_DIR/connector/$f" ]; then
         cp "$SRC_DIR/connector/$f" "$WITTYPI_DIR/connector/$f.new"
         CONN_OK=1
@@ -290,6 +290,12 @@ if [ ! -z "$WITTYPI_DIR" ] && [ -f "$WITTYPI_DIR/utilities.sh" ]; then
       python3 -c 'import requests, yaml' 2>/dev/null \
         || apt-get install -y -qq python3-requests python3-yaml \
         || echo '  WARN: connector deps install failed - rerun deploy or install manually.'
+      # v4.67: victron.py talks to BlueZ over D-Bus (both usually preinstalled
+      # on Raspberry Pi OS; without them the reader reports vic_fail and the
+      # rest of the connector is unaffected).
+      python3 -c 'import dbus, gi' 2>/dev/null \
+        || apt-get install -y -qq python3-dbus python3-gi \
+        || echo '  WARN: python3-dbus/python3-gi install failed - Victron reads disabled until installed.'
       cp "$WITTYPI_DIR/connector/vision-connector.service" /etc/systemd/system/vision-connector.service 2>/dev/null || true
       systemctl daemon-reload 2>/dev/null || true
       systemctl enable vision-connector.service 2>/dev/null || true
