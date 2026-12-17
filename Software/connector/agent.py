@@ -391,7 +391,7 @@ class Agent:
             tmp = home / "schedule.wpi.new"
             tmp.write_text(r.text)
             tmp.rename(cur)
-            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise")
+            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise", "apply")
             tail = self._vs("tail", "-5", str(home / "schedule.log"))
             return {"applied": name, "runScript": out[-1000:], "schedule_log": tail}
         if ctype == "restore_schedule":
@@ -408,7 +408,7 @@ class Agent:
                 bak = home / "schedule.wpi.prev.new"
                 bak.write_text(old_cur)
                 bak.rename(prev)
-            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise")
+            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise", "apply")
             tail = self._vs("tail", "-5", str(home / "schedule.log"))
             return {"restored": True, "runScript": out[-1000:], "schedule_log": tail}
         if ctype == "camera_get":
